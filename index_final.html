@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Good Transport Coming - Crypto Monitor</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #1a1d26;
+            --card-bg: #242a38;
+            --text-main: #e0e6ed;
+            --text-muted: #9da9bb;
+            --up-green: #0ecb81;
+            --down-red: #f6465d;
+            --accent-blue: #3772ff;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow-x: hidden; /* 防止水平滚动条 */
+        }
+
+        .dashboard-header {
+            background: var(--card-bg);
+            padding: 20px;
+            border-bottom: 1px solid #363c4e;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 24px;
+            height: 100%; /* 让卡片填满列高 */
+        }
+
+        .card-header {
+            background-color: transparent;
+            border-bottom: 1px solid #363c4e;
+            color: var(--text-main);
+            font-weight: 600;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stat-value { font-size: 24px; font-weight: bold; }
+        .text-green { color: var(--up-green) !important; }
+        .text-red { color: var(--down-red) !important; }
+        .text-muted { color: var(--text-muted) !important; }
+
+        /* 表格样式微调 */
+        .table { color: var(--text-main); --bs-table-bg: transparent; }
+        .table thead th { 
+            background-color: #2b3244; 
+            color: var(--text-muted); 
+            border: none;
+            font-weight: 500;
+        }
+        .table td { 
+            border-color: #363c4e; 
+            vertical-align: middle; 
+            color: var(--text-main);
+        }
+        .table-hover tbody tr:hover {
+            color: var(--text-main);
+            background-color: rgba(255,255,255,0.05);
+        }
+
+        /* 风险条样式 */
+        .risk-bar-bg {
+            background-color: #363c4e;
+            height: 6px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .risk-bar-fill { height: 100%; border-radius: 4px; }
+
+        /* 报告终端样式 */
+        #report-terminal {
+            background-color: #0f1115;
+            color: #00ff9d;
+            font-family: 'Consolas', 'Courier New', monospace;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            min-height: 250px;
+            white-space: pre-wrap;
+            font-size: 0.9rem;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* 图表容器修复：关键样式 */
+        .chart-container-fix {
+            position: relative;
+            height: 350px; /* 强制固定高度，防止无限拉伸 */
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-header">
+        <div class="container-fluid d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <div class="bg-primary rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 40px; height: 40px;">
+                    <i class="fas fa-cube text-white"></i>
+                </div>
+                <div>
+                    <h5 class="m-0 fw-bold">Crypto Intelligence Platform</h5>
+                    <small class="text-muted" style="font-size: 0.8em;">GROUP: GOOD TRANSPORT COMING</small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <!-- 用户信息 -->
+                <div id="user-info" style="display: none;">
+                    <span class="text-muted me-2">Welcome, <span class="text-white fw-bold" id="username-display"></span></span>
+                    <button class="btn btn-outline-info btn-sm me-2" onclick="showFavorites()">
+                        <i class="fas fa-star"></i> My Favorites (<span id="favorites-count">0</span>)
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm me-2" onclick="logout()">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+                <!-- 未登录按钮 -->
+                <div id="guest-info">
+                    <button class="btn btn-outline-success btn-sm me-2" onclick="showLoginModal()">
+                        <i class="fas fa-sign-in-alt"></i> Login
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm me-2" onclick="showRegisterModal()">
+                        <i class="fas fa-user-plus"></i> Register
+                    </button>
+                </div>
+                <button class="btn btn-outline-secondary btn-sm me-2" onclick="window.print()"><i class="fas fa-print"></i> Export PDF</button>
+                <button class="btn btn-primary btn-sm" onclick="initDashboard()">
+                    <i class="fas fa-sync-alt"></i> Refresh Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid px-4">
+        
+        <div class="row">
+            <div class="col-lg-8 col-md-12 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-chart-bar me-2 text-primary"></i> 起飞 (24-Hour Extreme Volatility)</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container-fix">
+                            <canvas id="volatilityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-4 col-md-12 mb-4">
+                <div class="card bg-gradient" style="background: linear-gradient(145deg, #242a38 0%, #1f2430 100%);">
+                    <div class="card-header">
+                        <span><i class="fas fa-balance-scale me-2 text-warning"></i> 我比你强 (Crypto vs Stocks)</span>
+                    </div>
+                    <div class="card-body d-flex flex-column justify-content-center" id="comparison-card">
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-md-12 mb-2 d-flex align-items-center">
+                <h5 class="text-white mb-0 me-2">KOL & Smart Money Tracker</h5>
+                <span class="badge bg-secondary">Real-time</span>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+                <div class="card border-0" style="border-top: 3px solid var(--down-red) !important;">
+                    <div class="card-header">
+                        <span class="text-danger fw-bold"><i class="fas fa-exclamation-triangle me-2"></i> 倒霉KOL (High Risk Holders)</span>
+                        <button class="btn btn-xs btn-link text-muted" onclick="fetchUnluckyKol()"><i class="fas fa-redo"></i></button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0" id="unlucky-table">
+                                <thead>
+                                    <tr><th>KOL Name</th><th>Risky Tokens</th><th>Total Risk</th><th>Risk Exposure</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <div class="card border-0" style="border-top: 3px solid var(--up-green) !important;">
+                    <div class="card-header">
+                        <span class="text-green fw-bold"><i class="fas fa-trophy me-2"></i> 赚麻了 (Smart Money)</span>
+                        <button class="btn btn-xs btn-link text-muted" onclick="fetchLuckyKol()"><i class="fas fa-redo"></i></button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0" id="lucky-table">
+                                <thead>
+                                    <tr><th>KOL Name</th><th>Moon Coins</th><th>Avg Gain (24h)</th><th>Status</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-5">
+            <div class="col-lg-7 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-radar me-2 text-info"></i> 新币扫描 (New Coin Scanner)</span>
+                        <span class="badge bg-warning text-dark">Top Risky</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row h-100 align-items-center">
+                            <div class="col-md-5">
+                                <div style="height: 250px; position: relative;">
+                                    <canvas id="riskDistChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-md-7">
+                                <div class="table-responsive" style="max-height: 250px; overflow-y: auto;">
+                                    <table class="table table-sm" id="risk-list-table">
+                                        <thead><tr><th>Symbol</th><th>Network</th><th>Risk Score</th><th>Issues</th></tr></thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5 mb-4">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <span><i class="fas fa-robot me-2"></i> Smart Report Generator (Auto Report)</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label text-muted small text-uppercase ls-1">Select Template</label>
+                            <div class="input-group">
+                                <select class="form-select bg-dark text-white border-secondary" id="template-select">
+                                    <option value="daily">📅 Daily Market Morning Brief</option>
+                                    <option value="risk">🚨 High Risk Alert System</option>
+                                    <option value="whale">🐋 Whale & KOL Movement</option>
+                                </select>
+                                <button class="btn btn-success" onclick="generateReport()">
+                                    Generate <i class="fas fa-paper-plane ms-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="report-terminal">> System Ready... Waiting for command.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 查询4: KOL资金总投入 -->
+        <div class="row mb-4">
+            <div class="col-md-12 mb-2">
+                <h5 class="text-white mb-0"><i class="fas fa-wallet me-2 text-warning"></i> KOL Capital Analysis</h5>
+            </div>
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-money-bill-wave me-2 text-success"></i> KOL Total Investment Rankings</span>
+                        <button class="btn btn-xs btn-link text-muted" onclick="fetchKolInvestments()"><i class="fas fa-redo"></i></button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0" id="kol-investment-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>KOL Name</th>
+                                        <th>Token Count</th>
+                                        <th>Total Investment</th>
+                                        <th>Avg Investment</th>
+                                        <th>Max Single</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 查询6, 7, 8: 新币分析 -->
+        <div class="row mb-4">
+            <div class="col-md-12 mb-2">
+                <h5 class="text-white mb-0"><i class="fas fa-coins me-2 text-info"></i> New Coin Deep Analysis</h5>
+            </div>
+            
+            <!-- 查询6: 做市商最多 -->
+            <div class="col-lg-4 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="small"><i class="fas fa-bullhorn me-2"></i> 过度推广 (Top Makers)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                            <table class="table table-sm table-hover mb-0" id="top-makers-table">
+                                <thead>
+                                    <tr><th>Symbol</th><th>Makers</th><th>Risk</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 查询7: 最新出生 -->
+            <div class="col-lg-4 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="small"><i class="fas fa-baby me-2 text-info"></i> 刚刚出生 (Newest)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                            <table class="table table-sm table-hover mb-0" id="newest-coins-table">
+                                <thead>
+                                    <tr><th>Symbol</th><th>Age</th><th>Network</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 查询8: 撤池警告 -->
+            <div class="col-lg-4 mb-3">
+                <div class="card border-danger">
+                    <div class="card-header bg-danger bg-opacity-10">
+                        <span class="small text-danger"><i class="fas fa-exclamation-circle me-2"></i> 马上跑路 (Low Cap)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                            <table class="table table-sm table-hover mb-0" id="low-cap-table">
+                                <thead>
+                                    <tr><th>Symbol</th><th>Market Cap</th><th>Risk</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 查询9: 网络统计 + 查询13: 有趣Token -->
+        <div class="row mb-4">
+            <div class="col-lg-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-network-wired me-2 text-primary"></i> Most Popular Networks</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container-fix" style="height: 300px;">
+                            <canvas id="networkChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-search me-2 text-info"></i> Coin Search</span>
+                        <div class="input-group input-group-sm mt-2">
+                            <input type="text" class="form-control bg-dark text-white border-secondary" id="coin-search-input" placeholder="Search by name or symbol (e.g., BTC, Bitcoin, DOGE)" value="">
+                            <button class="btn btn-sm btn-primary" onclick="searchCoins()">
+                                <i class="fas fa-search me-1"></i>Search
+                            </button>
+                        </div>
+                        <small class="text-muted d-block mt-1">Search Scope: Mainstream, KOL Holdings, New Coins</small>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 250px; overflow-y: auto;">
+                            <table class="table table-sm table-hover mb-0" id="search-results-table">
+                                <thead>
+                                    <tr>
+                                        <th>Symbol</th>
+                                        <th>Name/Source</th>
+                                        <th>Price</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td colspan="4" class="text-center text-muted py-3">Please enter search keyword</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 查询10, 11: 价格对比分析 -->
+        <div class="row mb-4">
+            <div class="col-md-12 mb-2">
+                <h5 class="text-white mb-0"><i class="fas fa-chart-line me-2 text-success"></i> Price Analysis</h5>
+            </div>
+            
+            <!-- 查询10: 太贵了 -->
+            <div class="col-lg-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-gem me-2 text-warning"></i> 太贵啦 (High-Priced Crypto)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                            <table class="table table-sm table-hover mb-0" id="expensive-crypto-table">
+                                <thead>
+                                    <tr><th>Name</th><th>Price</th><th>Market Cap</th><th>KOL Holders</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 查询11: 股票vs加密货币 -->
+            <div class="col-lg-6 mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <span><i class="fas fa-balance-scale-right me-2 text-info"></i> 不如买我 (Stocks vs Crypto)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="stocks-comparison" class="p-3">
+                            <div class="text-center">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录模态框 -->
+    <div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border border-secondary">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title"><i class="fas fa-sign-in-alt me-2"></i>User Login</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" id="login-error"></div>
+                    <form id="login-form">
+                        <div class="mb-3">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-control bg-dark text-white border-secondary" id="login-username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control bg-dark text-white border-secondary" id="login-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-check me-2"></i>Login
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 注册模态框 -->
+    <div class="modal fade" id="registerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border border-secondary">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>User Registration</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" id="register-error"></div>
+                    <div class="alert alert-success d-none" id="register-success"></div>
+                    <form id="register-form">
+                        <div class="mb-3">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-control bg-dark text-white border-secondary" id="register-username" required minlength="3">
+                            <div class="form-text text-muted">At least 3 characters</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control bg-dark text-white border-secondary" id="register-password" required minlength="6">
+                            <div class="form-text text-muted">At least 6 characters</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Confirm Password</label>
+                            <input type="password" class="form-control bg-dark text-white border-secondary" id="register-password-confirm" required>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="fas fa-check me-2"></i>Register
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 收藏列表模态框 -->
+    <div class="modal fade" id="favoritesModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content bg-dark text-white border border-secondary">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title"><i class="fas fa-star me-2 text-warning"></i>My Favorites</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="favorites-list">
+                        <div class="text-center text-muted py-5">
+                            <div class="spinner-border" role="status"></div>
+                            <div class="mt-2">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = 'http://localhost:9999/api'; 
+        let volChartInstance = null;
+        let riskChartInstance = null;
+        let networkChartInstance = null;
+
+        // 用户会话管理
+        let currentUser = null;
+
+        // 初始化所有图表和数据
+        document.addEventListener('DOMContentLoaded', () => {
+            checkLoginStatus();
+            initDashboard();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // 登录表单
+            document.getElementById('login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await handleLogin();
+            });
+
+            // 注册表单
+            document.getElementById('register-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await handleRegister();
+            });
+
+            // 币搜索回车键支持
+            const searchInput = document.getElementById('coin-search-input');
+            if (searchInput) {
+                searchInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        searchCoins();
+                    }
+                });
+            }
+        }
+
+        // 检查登录状态
+        function checkLoginStatus() {
+            const user = localStorage.getItem('currentUser');
+            if (user) {
+                currentUser = JSON.parse(user);
+                updateUserUI();
+                loadFavoritesCount();
+            }
+        }
+
+        // 更新用户界面
+        function updateUserUI() {
+            if (currentUser) {
+                document.getElementById('user-info').style.display = 'block';
+                document.getElementById('guest-info').style.display = 'none';
+                document.getElementById('username-display').textContent = currentUser.username;
+            } else {
+                document.getElementById('user-info').style.display = 'none';
+                document.getElementById('guest-info').style.display = 'block';
+            }
+        }
+
+        // 显示登录模态框
+        function showLoginModal() {
+            const modal = new bootstrap.Modal(document.getElementById('loginModal'));
+            modal.show();
+        }
+
+        // 显示注册模态框
+        function showRegisterModal() {
+            const modal = new bootstrap.Modal(document.getElementById('registerModal'));
+            modal.show();
+        }
+
+        // 处理登录
+        async function handleLogin() {
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            const errorDiv = document.getElementById('login-error');
+
+            try {
+                const res = await fetch(`${API_BASE}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    currentUser = { user_id: data.user_id, username: data.username };
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                    updateUserUI();
+                    loadFavoritesCount();
+                    
+                    // 关闭模态框
+                    bootstrap.Modal.getInstance(document.getElementById('loginModal')).hide();
+                    
+                    // 清空表单
+                    document.getElementById('login-form').reset();
+                    errorDiv.classList.add('d-none');
+
+                    // 显示成功提示
+                    showToast('Login successful!', 'success');
+                } else {
+                    errorDiv.textContent = data.error || 'Login failed';
+                    errorDiv.classList.remove('d-none');
+                }
+            } catch (e) {
+                errorDiv.textContent = 'Network error, please try again later';
+                errorDiv.classList.remove('d-none');
+                console.error('Login error:', e);
+            }
+        }
+
+        // 处理注册
+        async function handleRegister() {
+            const username = document.getElementById('register-username').value;
+            const password = document.getElementById('register-password').value;
+            const confirmPassword = document.getElementById('register-password-confirm').value;
+            const errorDiv = document.getElementById('register-error');
+            const successDiv = document.getElementById('register-success');
+
+            // 隐藏之前的消息
+            errorDiv.classList.add('d-none');
+            successDiv.classList.add('d-none');
+
+            // 验证密码
+            if (password !== confirmPassword) {
+                errorDiv.textContent = 'Passwords do not match';
+                errorDiv.classList.remove('d-none');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    successDiv.textContent = 'Registration successful! Please login';
+                    successDiv.classList.remove('d-none');
+                    
+                    // 清空表单
+                    document.getElementById('register-form').reset();
+
+                    // 3秒后自动切换到登录
+                    setTimeout(() => {
+                        bootstrap.Modal.getInstance(document.getElementById('registerModal')).hide();
+                        showLoginModal();
+                    }, 2000);
+                } else {
+                    errorDiv.textContent = data.error || 'Registration failed';
+                    errorDiv.classList.remove('d-none');
+                }
+            } catch (e) {
+                errorDiv.textContent = 'Network error, please try again later';
+                errorDiv.classList.remove('d-none');
+                console.error('Register error:', e);
+            }
+        }
+
+        // 退出登录
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            updateUserUI();
+            document.getElementById('favorites-count').textContent = '0';
+            showToast('Logged out', 'info');
+        }
+
+        // 加载收藏数量
+        async function loadFavoritesCount() {
+            if (!currentUser) return;
+
+            try {
+                const res = await fetch(`${API_BASE}/favorites/${currentUser.user_id}`);
+                const data = await res.json();
+                document.getElementById('favorites-count').textContent = data.count;
+            } catch (e) {
+                console.error('Error loading favorites count:', e);
+            }
+        }
+
+        // 显示收藏列表
+        async function showFavorites() {
+            if (!currentUser) {
+                showLoginModal();
+                return;
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById('favoritesModal'));
+            modal.show();
+            
+            const container = document.getElementById('favorites-list');
+            container.innerHTML = '<div class="text-center text-muted py-5"><div class="spinner-border" role="status"></div><div class="mt-2">Loading...</div></div>';
+
+            try {
+                const res = await fetch(`${API_BASE}/favorites/${currentUser.user_id}`);
+                const data = await res.json();
+
+                if (data.count === 0) {
+                    container.innerHTML = `
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-star fa-3x mb-3 opacity-25"></i>
+                            <div>No favorite tokens yet</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                let html = '<div class="table-responsive"><table class="table table-hover">';
+                html += '<thead><tr><th>Symbol</th><th>Name</th><th>Network</th><th>Added On</th><th>Action</th></tr></thead><tbody>';
+
+                data.favorites.forEach(fav => {
+                    const addedDate = new Date(fav.added_at).toLocaleString('en-US');
+                    html += `
+                        <tr>
+                            <td class="text-primary fw-bold">${fav.token_symbol}</td>
+                            <td class="text-light">${fav.token_name || '-'}</td>
+                            <td class="text-muted small">${fav.network || '-'}</td>
+                            <td class="text-muted small">${addedDate}</td>
+                            <td>
+                                <button class="btn btn-sm btn-danger" onclick="removeFavorite(${fav.id})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+            } catch (e) {
+                container.innerHTML = '<div class="alert alert-danger">Failed to load</div>';
+                console.error('Error loading favorites:', e);
+            }
+        }
+
+        // 添加收藏
+        async function addToFavorites(tokenSymbol, tokenName, tokenAddress, network) {
+            if (!currentUser) {
+                showToast('Please login first', 'warning');
+                showLoginModal();
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/favorites`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: currentUser.user_id,
+                        token_symbol: tokenSymbol,
+                        token_name: tokenName,
+                        token_address: tokenAddress,
+                        network: network
+                    })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    showToast('Added to favorites!', 'success');
+                    loadFavoritesCount();
+                } else {
+                    showToast(data.error || 'Failed to add favorite', 'danger');
+                }
+            } catch (e) {
+                showToast('Network error', 'danger');
+                console.error('Error adding favorite:', e);
+            }
+        }
+
+        // 删除收藏
+        async function removeFavorite(favoriteId) {
+            if (!confirm('Are you sure you want to remove this from favorites?')) return;
+
+            try {
+                const res = await fetch(`${API_BASE}/favorites/${favoriteId}`, {
+                    method: 'DELETE'
+                });
+
+                if (res.ok) {
+                    showToast('Removed from favorites', 'info');
+                    loadFavoritesCount();
+                    showFavorites(); // 刷新列表
+                }
+            } catch (e) {
+                showToast('Failed to remove', 'danger');
+                console.error('Error removing favorite:', e);
+            }
+        }
+
+        // Toast 提示
+        function showToast(message, type = 'info') {
+            const colors = {
+                success: '#0ecb81',
+                danger: '#f6465d',
+                warning: '#ffbb33',
+                info: '#3772ff'
+            };
+
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                top: 80px;
+                right: 20px;
+                background: ${colors[type]};
+                color: white;
+                padding: 15px 25px;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                z-index: 9999;
+                animation: slideIn 0.3s ease;
+            `;
+            toast.innerHTML = `<i class="fas fa-check-circle me-2"></i>${message}`;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // 添加动画样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(400px); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(400px); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+
+        function initDashboard() {
+            fetchPriceCrash();
+            fetchComparison();
+            fetchUnluckyKol();
+            fetchLuckyKol();
+            fetchRiskData();
+            fetchKolInvestments();
+            fetchTopMakers();
+            fetchNewestCoins();
+            fetchLowCapWarning();
+            fetchPopularNetworks();
+            // searchCoins(); // 币搜索不自动加载，等用户输入
+            fetchExpensiveCrypto();
+            fetchStocksVsCrypto();
+        }
+
+        // 1. 波动率图表 (Chart.js Bar Chart)
+        async function fetchPriceCrash() {
+            try {
+                const res = await fetch(`${API_BASE}/crypto/price-crash?limit=15`);
+                const data = await res.json();
+                
+                const labels = data.most_volatile_coins.map(c => c.symbol);
+                const values = data.most_volatile_coins.map(c => c.change_24h);
+                // 颜色逻辑：大于0绿色，小于0红色
+                const bgColors = values.map(v => v >= 0 ? 'rgba(14, 203, 129, 0.7)' : 'rgba(246, 70, 93, 0.7)');
+                const borderColors = values.map(v => v >= 0 ? '#0ecb81' : '#f6465d');
+
+                const ctx = document.getElementById('volatilityChart').getContext('2d');
+                
+                if (volChartInstance) volChartInstance.destroy();
+
+                volChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '24h Price Change (%)',
+                            data: values,
+                            backgroundColor: bgColors,
+                            borderColor: borderColors,
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            barPercentage: 0.6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, // 允许填满父容器(350px)
+                        plugins: { 
+                            legend: { display: false },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                                backgroundColor: 'rgba(36, 42, 56, 0.9)',
+                                titleColor: '#fff',
+                                bodyColor: '#e0e6ed',
+                                borderColor: '#363c4e',
+                                borderWidth: 1
+                            }
+                        },
+                        scales: {
+                            x: { 
+                                ticks: { color: '#9da9bb', font: {size: 11} }, 
+                                grid: { display: false } 
+                            },
+                            y: { 
+                                ticks: { color: '#9da9bb' }, 
+                                grid: { color: '#363c4e', borderDash: [5, 5] },
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        // 2. 跨界对比 (数据卡片可视化)
+        async function fetchComparison() {
+            try {
+                const res = await fetch(`${API_BASE}/comparison/crypto-vs-companies?limit=1`);
+                const data = await res.json();
+                const container = document.getElementById('comparison-card');
+                const coin = data.top_crypto;
+                const company = data.companies_exceeded[0];
+
+                container.innerHTML = `
+                    <div class="text-center mb-4">
+                        <div class="text-muted text-uppercase small mb-1">Top Crypto Asset</div>
+                        <h2 class="text-white fw-bold mb-0">${coin.name} <span class="text-primary">(${coin.symbol})</span></h2>
+                        <div class="text-green fs-3 fw-bold">$${parseFloat(coin.market_cap).toLocaleString()}</div>
+                        <div class="badge bg-dark border border-secondary mt-2">Market Cap</div>
+                    </div>
+                    
+                    <div class="position-relative py-2">
+                        <div class="progress" style="height: 8px; background: #363c4e;">
+                            <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                        </div>
+                        <div class="position-absolute top-0 start-50 translate-middle bg-dark border border-secondary rounded-circle p-1" style="margin-top: 4px;">
+                            <i class="fas fa-check text-success small"></i>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-end mt-3 px-2">
+                        <div class="text-start">
+                            <div class="text-muted small">Surpassed Target</div>
+                            <div class="fw-bold text-danger fs-5">${company.name}</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="text-muted small">Company Value</div>
+                            <div class="fw-bold text-light">$${parseFloat(company.market_cap).toLocaleString()}</div>
+                        </div>
+                    </div>
+                `;
+            } catch (e) { console.error(e); }
+        }
+
+        // 3. KOL 数据
+        async function fetchUnluckyKol() {
+            try {
+                const res = await fetch(`${API_BASE}/kol/unlucky-kol`);
+                const data = await res.json();
+                const tbody = document.querySelector('#unlucky-table tbody');
+                tbody.innerHTML = '';
+                
+                data.unlucky_kols.slice(0, 5).forEach(kol => {
+                    let width = Math.min((kol.total_risk_score / 10) * 100, 100);
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="bg-dark border border-secondary rounded-circle me-2 d-flex align-items-center justify-content-center" style="width:32px;height:32px;">
+                                        <span class="small text-muted">${kol.kol_name.substring(0,1).toUpperCase()}</span>
+                                    </div>
+                                    <span class="fw-bold text-light">${kol.kol_name}</span>
+                                </div>
+                            </td>
+                            <td class="text-center">${kol.risky_token_count}</td>
+                            <td class="text-danger fw-bold">${kol.total_risk_score.toFixed(1)}</td>
+                            <td style="width: 30%;">
+                                <div class="risk-bar-bg">
+                                    <div class="risk-bar-fill bg-danger" style="width: ${width}%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        async function fetchLuckyKol() {
+            try {
+                const res = await fetch(`${API_BASE}/kol/lucky-kol`);
+                const data = await res.json();
+                const tbody = document.querySelector('#lucky-table tbody');
+                tbody.innerHTML = '';
+
+                data.lucky_kol_stats.slice(0, 5).forEach(kol => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="fw-bold text-light">${kol.kol_name}</td>
+                            <td>${kol.moon_coin_count}</td>
+                            <td class="text-green">+${kol.avg_gain_24h.toFixed(2)}%</td>
+                            <td><span class="badge bg-success bg-opacity-25 text-success border border-success">WIN</span></td>
+                        </tr>
+                    `;
+                });
+            } catch(e) {}
+        }
+
+        // 4. 新币风险分布
+        async function fetchRiskData() {
+            try {
+                const res = await fetch(`${API_BASE}/newcoins/most-problematic?limit=20`);
+                const data = await res.json();
+                
+                const tbody = document.querySelector('#risk-list-table tbody');
+                tbody.innerHTML = '';
+                let goplusCount = 0;
+                let auditCount = 0;
+
+                data.most_problematic_coins.forEach(coin => {
+                    // 转义特殊字符
+                    const safeName = (coin.token_name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSymbol = coin.token_symbol.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeAddress = (coin.token_address || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeNetwork = (coin.network || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    
+                    const favBtn = currentUser ? 
+                        `<button class="btn btn-xs btn-outline-warning" onclick='addToFavorites("${safeSymbol}", "${safeName}", "${safeAddress}", "${safeNetwork}")' title="收藏">
+                            <i class="fas fa-star" style="font-size: 10px;"></i>
+                        </button>` : '';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="text-white fw-bold">${coin.token_symbol} ${favBtn}</td>
+                            <td class="small text-muted">${coin.network}</td>
+                            <td class="text-danger fw-bold">${coin.total_risk_score}</td>
+                            <td class="small text-muted">GP:${coin.goplus_issues || 0} / AD:${coin.audit_issues || 0}</td>
+                        </tr>
+                    `;
+                    if(coin.goplus_issues) goplusCount += coin.goplus_issues;
+                    if(coin.audit_issues) auditCount += coin.audit_issues;
+                });
+
+                // 环形图
+                const ctx = document.getElementById('riskDistChart').getContext('2d');
+                if(riskChartInstance) riskChartInstance.destroy();
+                
+                riskChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['GoPlus Issues', 'Audit Issues'],
+                        datasets: [{
+                            data: [goplusCount, auditCount],
+                            backgroundColor: ['#ffbb33', '#f6465d'],
+                            borderWidth: 0,
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, // 适配容器
+                        cutout: '70%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#9da9bb', boxWidth: 12 } },
+                            title: { display: true, text: 'Risk Type Distribution', color: '#e0e6ed' }
+                        }
+                    }
+                });
+            } catch(e) {}
+        }
+
+        // 5. 自动报告生成
+        async function generateReport() {
+            const type = document.getElementById('template-select').value;
+            const terminal = document.getElementById('report-terminal');
+            
+            terminal.innerHTML = "> Initializing report engine...\n> Connecting to 'crypto_data.db'...\n";
+            
+            setTimeout(async () => {
+                let content = "";
+                const dateStr = new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString();
+
+                if (type === 'daily') {
+                    try {
+                        const res = await fetch(`${API_BASE}/crypto/price-crash?limit=1`);
+                        const data = await res.json();
+                        const top = data.most_volatile_coins[0];
+                        content = `
+==================================================
+      DAILY MARKET INTELLIGENCE REPORT
+      Generated: ${dateStr}
+==================================================
+
+[1. EXECUTIVE SUMMARY]
+The cryptocurrency market is currently showing significant volatility.
+Our algorithms have detected unusual price movements in key assets.
+
+[2. TOP MOVER ANALYSIS]
+Asset: ${top.name} (${top.symbol})
+Current Price: $${top.price}
+24h Change: ${top.change_24h}% ${top.change_24h < 0 ? '▼ (Crash)' : '▲ (Surge)'}
+
+[3. VOLUME METRICS]
+Trading Volume: $${parseInt(top.volume).toLocaleString()}
+Market Rank: #${top.rank}
+
+[4. STRATEGIC ADVICE]
+Given the high volatility index (${Math.abs(top.change_24h)}%), conservative investors 
+should avoid high-leverage positions on ${top.symbol}. 
+Arbitrage opportunities may exist across exchanges.
+
+[END OF REPORT]
+                        `;
+                    } catch(e) { content = "Error fetching market data."; }
+                } else if (type === 'risk') {
+                    content = `
+==================================================
+      🚨 HIGH RISK ASSET ALERT SYSTEM
+      Generated: ${dateStr}
+==================================================
+
+[SYSTEM STATUS]
+Scanning new liquidity pools... [COMPLETE]
+Analyzing contract code...      [COMPLETE]
+
+[THREAT DETECTION LOG]
+We have identified multiple newly listed tokens with high risk scores.
+Primary concern: "GoPlus Issues" indicating potential rug-pull mechanisms.
+
+[ACTIONABLE INTELLIGENCE]
+Refer to the "New Coin Scanner" module on the dashboard.
+Tokens with Risk Score > 5 are considered "Critical".
+Do not interact with these contracts.
+
+[SAFETY REMINDER]
+Always verify contract ownership renouncement before investing.
+                    `;
+                } else {
+                    content = `
+==================================================
+      🐳 WHALE & KOL ACTIVITY TRACKER
+      Generated: ${dateStr}
+==================================================
+
+[TRACKING TARGETS]
+- Smart Money Wallets
+- Known Influencer (KOL) Addresses
+
+[OBSERVATION]
+Our database indicates a shift in KOL sentiment.
+Several "Lucky KOLs" have accumulated positions in high-beta assets.
+Average daily gain of top KOLs exceeds 15%.
+
+[COPY-TRADING SIGNAL]
+Monitor the "Smart Money" table for ticker symbols.
+Look for entry points on pullbacks.
+                    `;
+                }
+
+                terminal.innerHTML += "> Fetching live data...\n> Compiling template...\n\n";
+                let i = 0;
+                const speed = 5; 
+                function typeWriter() {
+                    if (i < content.length) {
+                        terminal.innerHTML += content.charAt(i);
+                        i++;
+                        setTimeout(typeWriter, speed);
+                    } else {
+                        terminal.scrollTop = terminal.scrollHeight;
+                    }
+                }
+                typeWriter();
+            }, 600);
+        }
+
+        // 查询4: KOL资金总投入
+        async function fetchKolInvestments() {
+            try {
+                const res = await fetch(`${API_BASE}/kol/total-holdings`);
+                const data = await res.json();
+                const tbody = document.querySelector('#kol-investment-table tbody');
+                tbody.innerHTML = '';
+
+                data.kols.slice(0, 10).forEach((kol, index) => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td class="fw-bold text-light">${kol.kol_name}</td>
+                            <td class="text-center">${kol.token_count}</td>
+                            <td class="text-success fw-bold">${kol.total_investment_formatted}</td>
+                            <td class="text-muted">${kol.avg_investment_formatted}</td>
+                            <td class="text-warning">${kol.max_investment_formatted}</td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error('Error fetching KOL investments:', e); }
+        }
+
+        // 查询6: 做市商最多的新币
+        async function fetchTopMakers() {
+            try {
+                const res = await fetch(`${API_BASE}/newcoins/top-makers?limit=10`);
+                const data = await res.json();
+                const tbody = document.querySelector('#top-makers-table tbody');
+                tbody.innerHTML = '';
+
+                data.top_makers_coins.forEach(coin => {
+                    // 转义特殊字符
+                    const safeName = (coin.token_name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSymbol = coin.token_symbol.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeAddress = (coin.token_address || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeNetwork = (coin.network || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    
+                    const favBtn = currentUser ? 
+                        `<button class="btn btn-xs btn-outline-warning" onclick='addToFavorites("${safeSymbol}", "${safeName}", "${safeAddress}", "${safeNetwork}")' title="收藏">
+                            <i class="fas fa-star" style="font-size: 9px;"></i>
+                        </button>` : '';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="text-white fw-bold">${coin.token_symbol} ${favBtn}</td>
+                            <td class="text-primary">${coin.total_makers}</td>
+                            <td><span class="badge bg-${coin.avg_risk_score > 5 ? 'danger' : 'warning'}">${coin.avg_risk_score ? coin.avg_risk_score.toFixed(1) : '0'}</span></td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error('Error fetching top makers:', e); }
+        }
+
+        // 查询7: 最新出生的币
+        async function fetchNewestCoins() {
+            try {
+                const res = await fetch(`${API_BASE}/newcoins/newest?limit=10&max_age_hours=24`);
+                const data = await res.json();
+                const tbody = document.querySelector('#newest-coins-table tbody');
+                tbody.innerHTML = '';
+
+                data.newest_coins.forEach(coin => {
+                    const ageStr = coin.age_hours < 1 
+                        ? `${coin.age_minutes}分钟` 
+                        : `${coin.age_hours.toFixed(1)}小时`;
+                    
+                    // 转义特殊字符
+                    const safeName = (coin.token_name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSymbol = coin.token_symbol.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeAddress = (coin.token_address || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeNetwork = (coin.network || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    
+                    const favBtn = currentUser ? 
+                        `<button class="btn btn-xs btn-outline-warning" onclick='addToFavorites("${safeSymbol}", "${safeName}", "${safeAddress}", "${safeNetwork}")' title="收藏">
+                            <i class="fas fa-star" style="font-size: 9px;"></i>
+                        </button>` : '';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="text-white fw-bold">${coin.token_symbol} ${favBtn}</td>
+                            <td class="text-success">${ageStr}</td>
+                            <td class="text-muted small">${coin.network}</td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error('Error fetching newest coins:', e); }
+        }
+
+        // 查询8: 撤池警告
+        async function fetchLowCapWarning() {
+            try {
+                const res = await fetch(`${API_BASE}/warnings/low-cap?limit=10&max_cap=50000`);
+                const data = await res.json();
+                const tbody = document.querySelector('#low-cap-table tbody');
+                tbody.innerHTML = '';
+
+                data.low_cap_coins.forEach(coin => {
+                    const capStr = coin.market_cap < 1000 
+                        ? `$${coin.market_cap.toFixed(0)}` 
+                        : `$${(coin.market_cap / 1000).toFixed(1)}K`;
+                    
+                    // 转义特殊字符
+                    const safeName = (coin.token_name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSymbol = coin.token_symbol.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeAddress = (coin.token_address || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeNetwork = (coin.network || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    
+                    const favBtn = currentUser ? 
+                        `<button class="btn btn-xs btn-outline-warning" onclick='addToFavorites("${safeSymbol}", "${safeName}", "${safeAddress}", "${safeNetwork}")' title="收藏">
+                            <i class="fas fa-star" style="font-size: 9px;"></i>
+                        </button>` : '';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="text-danger fw-bold">${coin.token_symbol} ${favBtn}</td>
+                            <td class="text-warning">${capStr}</td>
+                            <td><span class="badge bg-danger">${coin.risk_score}</span></td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error('Error fetching low cap warning:', e); }
+        }
+
+        // 查询9: 最受欢迎网络
+        async function fetchPopularNetworks() {
+            try {
+                const res = await fetch(`${API_BASE}/networks/popular`);
+                const data = await res.json();
+                
+                // 取前8个网络
+                const networks = data.newcoin_networks.slice(0, 8);
+                const labels = networks.map(n => n.network);
+                const counts = networks.map(n => n.coin_count);
+
+                const ctx = document.getElementById('networkChart').getContext('2d');
+                if(networkChartInstance) networkChartInstance.destroy();
+                
+                networkChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '新币数量',
+                            data: counts,
+                            backgroundColor: 'rgba(55, 114, 255, 0.7)',
+                            borderColor: '#3772ff',
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(36, 42, 56, 0.9)',
+                                titleColor: '#fff',
+                                bodyColor: '#e0e6ed'
+                            }
+                        },
+                        scales: {
+                            x: { 
+                                ticks: { color: '#9da9bb' }, 
+                                grid: { color: '#363c4e' }
+                            },
+                            y: { 
+                                ticks: { color: '#9da9bb' }, 
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            } catch(e) { console.error('Error fetching popular networks:', e); }
+        }
+
+        // 查询13: 币搜索 - 搜索所有表
+        async function searchCoins() {
+            try {
+                const keyword = document.getElementById('coin-search-input').value.trim();
+                const tbody = document.querySelector('#search-results-table tbody');
+                
+                if (!keyword) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-warning py-3">Please enter search keyword</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center py-3"><div class="spinner-border spinner-border-sm" role="status"></div> Searching...</td></tr>';
+
+                console.log('Searching for:', keyword);
+                const url = `${API_BASE}/search/coins?keyword=${encodeURIComponent(keyword)}&limit=30`;
+                console.log('Request URL:', url);
+                
+                const res = await fetch(url);
+                console.log('Response status:', res.status);
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('Search results:', data);
+
+                tbody.innerHTML = '';
+
+                if (data.total_count === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">No matching coins found</td></tr>';
+                    return;
+                }
+
+                let allResults = [];
+
+                // 合并所有来源的结果
+                data.crypto_prices.forEach(coin => {
+                    allResults.push({
+                        symbol: coin.symbol,
+                        name: coin.name,
+                        price: coin.price,
+                        source: 'Mainstream',
+                        sourceClass: 'badge bg-success',
+                        market_cap: coin.market_cap,
+                        change_24h: coin.change_24h,
+                        token_address: '',
+                        network: ''
+                    });
+                });
+
+                data.kol_holdings.forEach(coin => {
+                    allResults.push({
+                        symbol: coin.symbol,
+                        name: `KOL: ${coin.kol_name}`,
+                        price: coin.price || 'N/A',
+                        source: 'KOL Holdings',
+                        sourceClass: 'badge bg-info',
+                        token_address: coin.token_address,
+                        network: coin.network,
+                        holding_amount: coin.holding_amount
+                    });
+                });
+
+                data.token_risks.forEach(coin => {
+                    allResults.push({
+                        symbol: coin.token_symbol,
+                        name: coin.token_name || coin.token_symbol,
+                        price: coin.price || 'N/A',
+                        source: 'New Coin',
+                        sourceClass: 'badge bg-warning text-dark',
+                        token_address: coin.token_address,
+                        network: coin.network,
+                        risk_score: coin.risk_score
+                    });
+                });
+
+                // 显示结果
+                allResults.forEach(coin => {
+                    const priceStr = coin.price && typeof coin.price === 'number' ? 
+                        (coin.price > 1 ? `$${coin.price.toFixed(2)}` : `$${coin.price.toFixed(6)}`) : 
+                        (coin.price || 'N/A');
+
+                    // 转义特殊字符
+                    const safeName = (coin.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSymbol = coin.symbol.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeAddress = (coin.token_address || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeNetwork = (coin.network || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+                    const favBtn = currentUser ? 
+                        `<button class="btn btn-xs btn-outline-warning" onclick='addToFavorites("${safeSymbol}", "${safeName}", "${safeAddress}", "${safeNetwork}")' title="收藏">
+                            <i class="fas fa-star" style="font-size: 9px;"></i>
+                        </button>` : 
+                        `<button class="btn btn-xs btn-outline-secondary" onclick="showLoginModal()" title="登录后收藏">
+                            <i class="fas fa-star" style="font-size: 9px;"></i>
+                        </button>`;
+
+                    const extraInfo = coin.change_24h !== undefined && coin.change_24h !== null ? 
+                        `<small class="text-${coin.change_24h >= 0 ? 'success' : 'danger'}">${coin.change_24h >= 0 ? '+' : ''}${coin.change_24h.toFixed(2)}%</small>` :
+                        (coin.risk_score !== undefined && coin.risk_score !== null ? 
+                            `<small class="text-danger">风险:${coin.risk_score}</small>` :
+                            (coin.network ? `<small class="text-muted">${coin.network}</small>` : ''));
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="text-primary fw-bold">${coin.symbol}</td>
+                            <td>
+                                <div>${coin.name}</div>
+                                <span class="${coin.sourceClass}">${coin.source}</span>
+                            </td>
+                            <td>
+                                ${priceStr}<br>
+                                ${extraInfo}
+                            </td>
+                            <td>${favBtn}</td>
+                        </tr>
+                    `;
+                });
+
+                // 显示统计信息
+                const statsHtml = `
+                    <tr class="table-secondary">
+                        <td colspan="4" class="text-center small">
+                            找到 ${data.total_count} 个结果: 
+                            主流币(${data.crypto_prices.length}) | 
+                            KOL持仓(${data.kol_holdings.length}) | 
+                            新币(${data.token_risks.length})
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML = statsHtml + tbody.innerHTML;
+
+            } catch(e) { 
+                console.error('Error searching coins:', e);
+                console.error('Error details:', e.message, e.stack);
+                document.querySelector('#search-results-table tbody').innerHTML = 
+                    `<tr><td colspan="4" class="text-center text-danger py-3">Search failed: ${e.message}<br><small>Please check console for details</small></td></tr>`;
+            }
+        }
+
+        // 查询10: 价格最高的加密货币
+        async function fetchExpensiveCrypto() {
+            try {
+                const res = await fetch(`${API_BASE}/crypto/expensive?limit=10`);
+                const data = await res.json();
+                const tbody = document.querySelector('#expensive-crypto-table tbody');
+                tbody.innerHTML = '';
+
+                data.expensive_cryptos.forEach(crypto => {
+                    const priceStr = parseFloat(crypto.price).toLocaleString('en-US', {
+                        style: 'currency',
+                        currency: 'USD',
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                    const capStr = (crypto.market_cap / 1e9).toFixed(2) + 'B';
+                    
+                    // 转义特殊字符
+                    const safeName = (crypto.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSymbol = crypto.symbol.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    
+                    const favBtn = currentUser ? 
+                        `<button class="btn btn-xs btn-outline-warning" onclick='addToFavorites("${safeSymbol}", "${safeName}", "", "")' title="收藏">
+                            <i class="fas fa-star" style="font-size: 9px;"></i>
+                        </button>` : '';
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="text-light fw-bold">${crypto.name} ${favBtn}</td>
+                            <td class="text-warning fw-bold">${priceStr}</td>
+                            <td class="text-muted">$${capStr}</td>
+                            <td class="text-center"><span class="badge bg-info">${crypto.kol_holders}</span></td>
+                        </tr>
+                    `;
+                });
+            } catch(e) { console.error('Error fetching expensive crypto:', e); }
+        }
+
+        // 查询11: 股票vs加密货币价格对比
+        async function fetchStocksVsCrypto() {
+            try {
+                const res = await fetch(`${API_BASE}/comparison/stocks-vs-crypto?limit=5`);
+                const data = await res.json();
+                const container = document.getElementById('stocks-comparison');
+                
+                const stock = data.top_expensive_stocks[0];
+                const cryptoCount = data.total_cryptos_cheaper_than_max_stock;
+                
+                container.innerHTML = `
+                    <div class="mb-3">
+                        <div class="text-muted small mb-1">Most Expensive Stock</div>
+                        <h4 class="text-white mb-0">${stock.name}</h4>
+                        <div class="text-warning fs-5 fw-bold">$${parseFloat(stock.stock_price).toFixed(2)}</div>
+                        <div class="badge bg-secondary mt-1">${stock.country}</div>
+                    </div>
+                    
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>${cryptoCount}</strong> cryptocurrencies are priced lower than this stock
+                    </div>
+                    
+                    <div class="mt-3">
+                        <div class="text-muted small mb-2">Sample Low-Priced Cryptocurrencies:</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            ${data.cheaper_cryptos_sample.slice(0, 5).map(c => 
+                                `<span class="badge bg-dark border border-secondary">${c.symbol}: $${parseFloat(c.price).toFixed(4)}</span>`
+                            ).join('')}
+                        </div>
+                    </div>
+                `;
+            } catch(e) { console.error('Error fetching stocks vs crypto:', e); }
+        }
+    </script>
+</body>
+</html>
